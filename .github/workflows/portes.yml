@@ -2,8 +2,9 @@ name: Ouvrir la porte du jour
 on:
   schedule:
     # 7 h UTC = 8 h à Genève en décembre. Plusieurs passages au cas où GitHub prend du retard.
-    - cron: "2,20,40 7 * 12 *"
-    - cron: "5 8,10,14 * 12 *"
+    - cron: "1,8,15,23,31,38,46,53 7 * 12 *"
+    - cron: "4,19,34,49 8 * 12 *"
+    - cron: "11 10,13,17 * 12 *"
   workflow_dispatch:
 permissions:
   contents: write
