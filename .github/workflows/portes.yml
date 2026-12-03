@@ -1,0 +1,25 @@
+name: Ouvrir la porte du jour
+on:
+  schedule:
+    # 7 h UTC = 8 h à Genève en décembre. Plusieurs passages au cas où GitHub prend du retard.
+    - cron: "2,20,40 7 * 12 *"
+    - cron: "5 8,10,14 * 12 *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: portes
+jobs:
+  ouvrir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publier les clés du jour
+        env:
+          AVENT_KEYS: ${{ secrets.AVENT_KEYS }}
+        run: python3 .github/scripts/open_doors.py
+      - name: Enregistrer
+        run: |
+          git config user.name "calendrier-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add keys.js
+          git diff --cached --quiet || (git commit -m "Ouvre la porte du jour" && git push)
