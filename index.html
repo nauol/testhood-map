@@ -109,6 +109,16 @@ body{font-family:var(--ui);min-height:100%;
 .loading{display:grid;place-items:center;min-height:240px;color:var(--gold);font:italic 18px var(--serif)}
 
 @media (prefers-reduced-motion:reduce){.door,.sheet{animation:none!important;transition:none!important}}
+
+.gate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(8,20,14,.82);backdrop-filter:blur(6px)}
+.gate[hidden]{display:none}
+.gate form{width:min(360px,100%);background:#fbf5e6;color:#2a2116;border-radius:18px;padding:26px 22px;box-shadow:0 0 0 3px #c9a24a,0 20px 60px rgba(0,0,0,.5);text-align:center;font-family:inherit}
+.gate h2{margin:0 0 6px;font-size:1.4rem}
+.gate p{margin:0 0 16px;font-size:.95rem;opacity:.8}
+.gate input{width:100%;box-sizing:border-box;padding:12px 14px;font-size:1rem;border:2px solid #c9a24a;border-radius:10px;background:#fff;color:#2a2116}
+.gate button{margin-top:12px;width:100%;padding:12px;font-size:1rem;font-weight:700;border:0;border-radius:10px;background:#1f5a3c;color:#fff;cursor:pointer}
+.gate button:disabled{opacity:.5;cursor:default}
+.gate .err{min-height:1.3em;margin:10px 0 0;color:#a02828;font-size:.9rem;opacity:1}
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -162,11 +172,22 @@ body{font-family:var(--ui);min-height:100%;
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle" hidden>
   <div class="sheet" id="sheet"></div>
 </div>
+<div class="gate" id="gate" hidden>
+  <form id="gateForm" autocomplete="off">
+    <h2>Pour mon amour</h2>
+    <p>Entre le mot de passe pour ouvrir ton calendrier</p>
+    <input id="pw" type="password" aria-label="Mot de passe" autocapitalize="none" spellcheck="false">
+    <button id="pwBtn" type="submit">Entrer</button>
+    <p class="err" id="pwErr" role="status"></p>
+  </form>
+</div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
-/* Clés révélées une par une, le jour J à 8 h (heure de Genève). */
-const KEYS = {/*K*/};
+/* Clés révélées une par une, le jour J à 8 h (heure de Genève), dans keys.js.
+   Chaque clé y est chiffrée avec le mot de passe. */
+const CFG = {"salt": "QkwBhm/XjBPTpJQnf74P7w==", "it": 600000, "chk": "GfqHFfD5EmW2MayTuZPWtITF2PoYnEggzXbKoLefoXHge48GMnNu/mC+"};
+const KEYS = {};
 
 (() => {
   const YEAR = 2026;
@@ -212,7 +233,7 @@ const KEYS = {/*K*/};
       st.textContent = `La porte du ${dayLabel(firstReady)} t'attend`;
       label.textContent = 'Ouvrir la porte du jour'; cta.disabled = false; cta.dataset.d = firstReady;
     } else if (pending) {
-      st.textContent = 'La porte du jour est en train de s\'ouvrir… recharge dans une minute';
+      st.textContent = 'La porte du jour est en train de s\'ouvrir… patience, elle arrive dans quelques minutes';
       label.textContent = 'Encore un instant'; cta.disabled = true;
     } else if (next) {
       st.textContent = `Prochaine porte le ${dayLabel(next)} à 8 h · dans ${fmtLeft(opensAt(next) - now())}`;
@@ -283,7 +304,7 @@ const KEYS = {/*K*/};
   function tryOpen(d, btn) {
     const s = state(d);
     if (s === 'locked') return toast(`Patience… cette porte s'ouvre le ${dayLabel(d)} à 8 h.`);
-    if (s === 'pending') return toast('Elle est en train de s\'ouvrir. Recharge la page dans une minute.');
+    if (s === 'pending') return toast('Elle est en train de s\'ouvrir. Reviens dans quelques minutes.');
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (s === 'ready' && btn && !reduce) {
       btn.classList.add('opening');
@@ -298,6 +319,89 @@ const KEYS = {/*K*/};
 
   render();
   setInterval(() => { if (modal.hidden) render(); }, 20000);
+
+  /* Mot de passe + clés */
+  const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));
+  const LS = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+              set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+              del: k => { try { localStorage.removeItem(k); } catch (e) {} }};
+  let PWK = null;
+  async function unwrap(key, s) {
+    const raw = b64bytes(s);
+    return crypto.subtle.decrypt({name: 'AES-GCM', iv: raw.slice(0, 12)}, key, raw.slice(12));
+  }
+  async function derive(pw) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({name: 'PBKDF2', salt: b64bytes(CFG.salt), iterations: CFG.it, hash: 'SHA-256'}, base, 256);
+    return bits;
+  }
+  async function useBits(bits) {
+    const key = await crypto.subtle.importKey('raw', bits, 'AES-GCM', false, ['decrypt']);
+    await unwrap(key, CFG.chk); // lève une erreur si le mot de passe est faux
+    return key;
+  }
+  function fetchWrapped() {
+    return new Promise(res => {
+      window.__KW = res;
+      const s = document.createElement('script');
+      s.src = 'keys.js?t=' + Date.now(); s.onerror = () => res({});
+      s.onload = () => setTimeout(() => res(window.__WRAPPED || {}), 0);
+      document.head.appendChild(s); setTimeout(() => s.remove(), 5000);
+    });
+  }
+  async function refreshKeys() {
+    if (!PWK) return;
+    const wrapped = await fetchWrapped();
+    for (const d in wrapped) {
+      if (KEYS[d]) continue;
+      try { KEYS[d] = b64(await unwrap(PWK, wrapped[d])); } catch (e) {}
+    }
+    if (modal.hidden) render();
+  }
+
+  /* Délai qui grandit à chaque erreur, gardé même si on recharge la page */
+  const DELAYS = [0, 0, 5, 15, 30, 60, 120, 300, 600, 1800, 3600];
+  const gate = document.getElementById('gate'), form = document.getElementById('gateForm'),
+        pwIn = document.getElementById('pw'), pwBtn = document.getElementById('pwBtn'), pwErr = document.getElementById('pwErr');
+  const fails = () => +(LS.get('avent-echecs') || 0);
+  const lockedUntil = () => +(LS.get('avent-bloque') || 0);
+  let tick;
+  function lockUi() {
+    clearInterval(tick);
+    const upd = () => {
+      const left = Math.ceil((lockedUntil() - Date.now()) / 1000);
+      if (left > 0) {
+        pwBtn.disabled = true;
+        const m = Math.floor(left / 60), sec = left % 60;
+        pwErr.textContent = `Mauvais mot de passe. Réessaie dans ${m ? m + ' min ' : ''}${sec} s`;
+      } else { pwBtn.disabled = false; clearInterval(tick); if (fails()) pwErr.textContent = 'Mauvais mot de passe.'; }
+    };
+    upd(); tick = setInterval(upd, 1000);
+  }
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (Date.now() < lockedUntil() || pwBtn.disabled) return;
+    pwBtn.disabled = true; pwErr.textContent = 'Vérification…';
+    const bits = await derive(pwIn.value.trim().toLowerCase());
+    try {
+      PWK = await useBits(bits);
+      LS.set('avent-mdp', b64(bits)); LS.del('avent-echecs'); LS.del('avent-bloque');
+      gate.hidden = true; pwErr.textContent = ''; pwIn.value = '';
+      refreshKeys();
+    } catch (err) {
+      const n = fails() + 1; LS.set('avent-echecs', n);
+      LS.set('avent-bloque', Date.now() + DELAYS[Math.min(n, DELAYS.length - 1)] * 1000);
+      pwIn.value = ''; lockUi();
+    }
+  });
+  (async () => {
+    const saved = LS.get('avent-mdp');
+    if (saved) { try { PWK = await useBits(b64bytes(saved)); } catch (e) { LS.del('avent-mdp'); } }
+    if (PWK) refreshKeys();
+    else { gate.hidden = false; lockUi(); pwIn.focus(); }
+  })();
+  setInterval(() => { if (Object.keys(KEYS).length < 24) refreshKeys(); }, 120000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshKeys(); });
 
   /* Neige */
   const cv = document.getElementById('snow'), cx = cv.getContext('2d');
