@@ -57,7 +57,7 @@ const PLAN=[[1], [2], [3], [4], [5], [6], [7], [8], [9], [10], [11], [12], [13],
 const M=['janvier','février','mars'];
 const start=new Date(2027,0,7);
 const key=d=>d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
-const now=new Date(),PREV=location.hash==='#apercu-romain',today=PREV?99999999:key(now);
+const now=new Date(),today=key(now);
 let seen={};try{seen=JSON.parse(localStorage.getItem('mars-vus')||'{}')}catch(e){}
 const save=()=>{try{localStorage.setItem('mars-vus',JSON.stringify(seen))}catch(e){}};
 const g=document.getElementById('g');
@@ -69,12 +69,12 @@ for(let i=0;i<=69;i++){
  const b=document.createElement('button');b.className='c';
  const label=d.getDate()+(d.getDate()===1?'er':'')+' '+M[d.getMonth()];
  b.innerHTML='<b>J-'+n+'</b><span>'+label+'</span>';
- const open=k<=today;
+ const open=true;
  if(n===0)b.classList.add('last');
  if(!open)b.classList.add('lock');
  if(k===today)b.classList.add('today');
  if(seen[n])b.classList.add('seen');
- b.onclick=()=>{if(!open)return;show(n,label);if(!PREV){seen[n]=1;save();b.classList.add('seen')}};
+ b.onclick=()=>{if(!open)return;show(n,label);seen[n]=1;save();b.classList.add('seen')};
  g.appendChild(b);
 }
 const v=document.getElementById('v'),vp=document.getElementById('vp');
