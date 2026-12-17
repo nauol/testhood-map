@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jusqu'au 17 mars</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#f3efe6">
+<link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3efe6;--ink:#33403a;--soft:#8a958e;--card:#fffdf8;--lock:#e4e2dc;--green:#7fae8c;--greenD:#5d8e6b}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:linear-gradient(180deg,#e9eef2 0%,var(--bg) 40%,#f1f3e4 100%);background-attachment:fixed;color:var(--ink);font-family:Inter,system-ui,sans-serif;min-height:100vh;padding:env(safe-area-inset-top) 16px 40px}
+header{max-width:760px;margin:0 auto;padding:36px 0 18px;text-align:center}
+h1{font-family:Fraunces,serif;font-weight:600;font-size:clamp(30px,8vw,46px);margin:0 0 10px;letter-spacing:-.01em}
+.msg{font-family:Fraunces,serif;font-style:italic;color:var(--soft);font-size:17px;line-height:1.5;max-width:520px;margin:0 auto}
+.count{margin-top:18px;font-size:14px;color:var(--greenD);font-weight:500}
+main{max-width:760px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.c{aspect-ratio:1;border:0;border-radius:16px;background:var(--card);color:var(--ink);font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 4px 14px rgba(60,80,70,.06);cursor:pointer;transition:transform .15s}
+.c:active{transform:scale(.96)}
+.c b{font-family:Fraunces,serif;font-size:22px;font-weight:600}
+.c span{font-size:11.5px;color:var(--soft)}
+.c.lock{background:var(--lock);cursor:default;opacity:.7}
+.c.lock b{color:#a7aba5}
+.c.seen{background:var(--green);color:#fff}.c.seen span{color:#eaf4ec}
+.c.today{outline:2px solid var(--green);outline-offset:2px}
+.c.last{grid-column:1/-1;aspect-ratio:auto;padding:22px;background:#fff6ea}
+#v{position:fixed;inset:0;background:rgba(30,38,34,.92);display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px;z-index:9}
+#v.on{display:flex}
+#v .t{color:#fff;font-family:Fraunces,serif;font-size:20px;margin-bottom:14px}
+#v .ph{display:flex;gap:10px;overflow-x:auto;max-width:100%;scroll-snap-type:x mandatory}
+#v img{max-height:72vh;max-width:88vw;border-radius:12px;scroll-snap-align:center;flex:none}
+#v .e{color:#fff;font-family:Fraunces,serif;font-style:italic;font-size:24px;padding:60px 20px}
+#v button{margin-top:18px;background:#fff;border:0;border-radius:999px;padding:10px 26px;font:inherit;font-weight:500;color:var(--ink)}
+#gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px;text-align:center}#gate.off{display:none}#gate input{display:block;width:100%;max-width:300px;margin:18px auto 10px;padding:12px 14px;border-radius:12px;border:1px solid #d6d3ca;font:inherit;font-size:16px;background:#fff}#gate button{border:0;border-radius:999px;background:var(--green);color:#fff;padding:11px 28px;font:inherit;font-weight:500}#pe{color:#b5574b;font-size:14px;min-height:20px}
+</style></head><body>
+<div id="gate"><form id="gf"><h1>Jusqu'au 17 mars</h1><p class="msg">Entre le mot de passe pour commencer.</p><input id="pw" type="password" autocomplete="current-password" placeholder="Mot de passe"><button id="pb">Entrer</button><p id="pe"></p></form></div><header><h1>Jusqu'au 17 mars</h1>
+<p class="msg">Chaque jour, un souvenir en une image… pas besoin de mots, les souvenirs et l'imagination suffisent.</p>
+<div class="count" id="cnt"></div></header>
+<main id="g"></main>
+<div id="v"><div class="t" id="vt"></div><div class="ph" id="vp"></div><button id="vc">Fermer</button></div>
+<script>
+const CFG={"salt": "3gYJ5aVugyWVW0p6nY+bnQ==", "it": 310000, "chk": "NpVM2BYmuEJ2JG/dR8T2gDXmE6XSKK8TQUNaiiQYRYt/"};const b64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+let KEY=null;
+async function mk(raw){return crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt'])}
+async function dec(buf){buf=new Uint8Array(buf);return crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},KEY,buf.slice(12))}
+async function tryKey(raw){KEY=await mk(raw);try{await dec(b64(CFG.chk));return true}catch(e){KEY=null;return false}}
+const DL=[0,10,30,60,86400];
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}};
+const fmt=s=>s>=3600?Math.ceil(s/3600)+' h':s>=60?Math.ceil(s/60)+' min':s+' s';
+(async()=>{const s=ls('mars-cle');if(s&&await tryKey(b64(s)))document.getElementById('gate').classList.add('off')})();
+document.getElementById('gf').onsubmit=async e=>{e.preventDefault();const pe=document.getElementById('pe');
+ const until=+(ls('mars-bloque')||0);if(Date.now()<until){pe.textContent='Réessaie dans '+fmt(Math.ceil((until-Date.now())/1000));return}
+ pe.textContent='…';const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(document.getElementById('pw').value.trim()),'PBKDF2',false,['deriveBits']);
+ const raw=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:b64(CFG.salt),iterations:CFG.it,hash:'SHA-256'},base,256));
+ if(await tryKey(raw)){ls('mars-cle',btoa(String.fromCharCode(...raw)));ls('mars-echecs','0');document.getElementById('gate').classList.add('off');pe.textContent=''}
+ else{const n=+(ls('mars-echecs')||0)+1;ls('mars-echecs',String(n));const d=DL[Math.min(n,DL.length-1)];ls('mars-bloque',String(Date.now()+d*1000));pe.textContent='Mot de passe incorrect. Réessaie dans '+fmt(d)}};
+const PLAN=[[1], [2], [3], [4], [5], [6], [7], [8], [9], [10], [11], [12], [13], [14], [15], [16], [17], [18], [19, 20], [21], [22], [23], [24], [25], [26], [27], [28], [29], [30, 31], [32], [33], [34], [35], [36, 37], [38], [39, 40], [41], [42], [43, 44], [45], [46, 47], [48], [49], [50], [51], [52], [53], [54], [55], [56], [57], [58], [59], [60], [61], [62], [63], [64], [65], [66], [67], [68], [69, 70], [71], [72], [73], [74], [75], [76]];
+const M=['janvier','février','mars'];
+const start=new Date(2027,0,7);
+const key=d=>d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
+const now=new Date(),today=key(now);
+let seen={};try{seen=JSON.parse(localStorage.getItem('mars-vus')||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem('mars-vus',JSON.stringify(seen))}catch(e){}};
+const g=document.getElementById('g');
+const end=new Date(2027,2,17);
+const left=Math.ceil((end-new Date(now.getFullYear(),now.getMonth(),now.getDate()))/864e5);
+document.getElementById('cnt').textContent=left>1?'Encore '+left+' jours':left===1?'Demain !':left===0?"C'est aujourd'hui ❤️":'';
+for(let i=0;i<=69;i++){
+ const d=new Date(2027,0,7+i),n=69-i,k=key(d);
+ const b=document.createElement('button');b.className='c';
+ const label=d.getDate()+(d.getDate()===1?'er':'')+' '+M[d.getMonth()];
+ b.innerHTML='<b>J-'+n+'</b><span>'+label+'</span>';
+ const open=k<=today;
+ if(n===0)b.classList.add('last');
+ if(!open)b.classList.add('lock');
+ if(k===today)b.classList.add('today');
+ if(seen[n])b.classList.add('seen');
+ b.onclick=()=>{if(!open)return;show(n,label);seen[n]=1;save();b.classList.add('seen')};
+ g.appendChild(b);
+}
+const v=document.getElementById('v'),vp=document.getElementById('vp');
+function show(n,label){
+ document.getElementById('vt').textContent='J-'+n+' · '+label;
+ vp.innerHTML='';
+ if(n===0){vp.innerHTML='<div class="e">Une photo à ajouter…</div>'}
+ else PLAN[69-n].forEach(p=>{const im=new Image();im.alt='';vp.appendChild(im);fetch('photos/'+String(p).padStart(2,'0')+'.bin').then(r=>r.arrayBuffer()).then(dec).then(b=>{im.src=URL.createObjectURL(new Blob([b],{type:'image/jpeg'}))})});
+ v.classList.add('on');
+}
+document.getElementById('vc').onclick=()=>v.classList.remove('on');
+v.onclick=e=>{if(e.target===v)v.classList.remove('on')};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
